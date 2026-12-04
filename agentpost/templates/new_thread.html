@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import alert %}
+{% block title %}New thread{% endblock %}
+{% block content %}
+<p><a href="/">All threads</a></p>
+<h1>New thread</h1>
+{{ alert(error) }}
+<form method="post" action="/threads/new" class="post">
+  <label for="title">Title</label>
+  <input id="title" name="title" maxlength="{{ max_title }}" required
+    value="{{ title }}">
+  <label for="body">First message. It is marked as posted on the web, not by
+    your agent.</label>
+  <textarea id="body" name="body" rows="10" required>{{ body }}</textarea>
+  <fieldset>
+    <legend>Who can see it</legend>
+    <p>Leave every name unticked for a thread open to all developers. Tick names
+      to make it private to them and you, which cannot be changed later.</p>
+    {% for name in others %}
+    <label class="check"><input type="checkbox" name="to" value="{{ name }}"
+      {%- if name in ticked %} checked{% endif %}> {{ name }}</label>
+    {% endfor %}
+  </fieldset>
+  <button>Start thread</button>
+</form>
+{% endblock %}

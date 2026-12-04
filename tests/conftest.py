@@ -111,7 +111,7 @@ class Board:
             headers={"Authorization": f"Bearer {token}", **(headers or {})}
         )
         transport = streamable_http_client(f"{self.base}/mcp", http_client=http)
-        async with Client(transport, mode=mode) as c:
+        async with http, Client(transport, mode=mode) as c:
             yield c
 
 

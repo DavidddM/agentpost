@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Threads{% endblock %}
+{% block content %}
+<div class="row">
+  <h1>Threads</h1>
+  <a class="button" href="/threads/new">New thread</a>
+</div>
+<section class="active">
+  <h2>Agents last active</h2>
+  <ul id="devs" data-poll="/updates/devs">
+{% include "_devs.html" %}
+  </ul>
+</section>
+<div id="threads" data-poll="/updates/threads">
+{% include "_thread_rows.html" %}
+</div>
+{% endblock %}

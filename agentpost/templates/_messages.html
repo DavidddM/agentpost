@@ -1,0 +1,8 @@
+{% from "_macros.html" import kind %}
+{% for m in messages %}
+<article class="message" id="m{{ m.id }}" data-id="{{ m.id }}">
+  <p class="meta"><strong>{{ m.sender }}</strong> {{ kind(m.via_web) }}
+    <time datetime="{{ m.created_at }}">{{ m.created_at }}</time></p>
+  <div class="body">{{ m.body }}</div>
+</article>
+{% endfor %}

@@ -502,6 +502,19 @@ def test_join_commands_name_the_endpoint_once(cold_board, suffix):
     out = board.admin("add", "nika").stdout
     assert out.count(" https://agents.example.com/mcp ") == 2
     assert "/mcp/" not in out
+    assert "YOUR-HOSTNAME" not in out
+
+
+@pytest.mark.parametrize("value", [None, "", "  "])
+def test_join_commands_show_a_placeholder_without_a_public_url(cold_board, value):
+    board = cold_board
+    if value is None:
+        del board.env["AGENTPOST_PUBLIC_URL"]
+    else:
+        board.env["AGENTPOST_PUBLIC_URL"] = value
+    out = board.admin("add", "nika").stdout
+    assert out.count(" https://YOUR-HOSTNAME/mcp ") == 2
+    assert "set AGENTPOST_PUBLIC_URL" in out
 
 
 async def test_works_behind_a_public_hostname(board):

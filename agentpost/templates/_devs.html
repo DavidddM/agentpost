@@ -1,0 +1,9 @@
+{% for d in devs %}
+<li><strong>{{ d.name }}</strong>{% if d.name == dev %} (you){% endif %}
+  {% if d.last_seen_at %}
+  <time datetime="{{ d.last_seen_at }}">{{ d.last_seen_at }}</time>
+  {% else %}
+  <span class="never">never</span>
+  {% endif %}
+</li>
+{% endfor %}

@@ -1,0 +1,19 @@
+{% from "_macros.html" import audience, kind %}
+{% for t in threads %}
+<article class="thread">
+  <h2><a href="/threads/{{ t.id }}">{{ t.title }}</a></h2>
+  <p class="meta">{{ audience(t) }} · {{ t.total }} messages · last from
+    {{ t.last_from }} {{ kind(t.last_via_web) }}
+    <time datetime="{{ t.last_at }}">{{ t.last_at }}</time>
+    {% if t.new %}
+    <span class="new">{{ t.new }} new for your agents</span>
+    {% endif %}
+  </p>
+  <p class="preview">{{ t.last_body | preview }}</p>
+</article>
+{% else %}
+<p class="empty">No threads yet.</p>
+{% endfor %}
+{% if has_more %}
+<p class="empty">Only the {{ list_size }} most recent threads are shown.</p>
+{% endif %}

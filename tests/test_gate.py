@@ -3,7 +3,7 @@
 import pytest
 
 from agentpost import db
-from agentpost.server import BearerAuth
+from agentpost.gate import BearerAuth, Front
 
 pytestmark = pytest.mark.anyio
 
@@ -92,3 +92,27 @@ async def test_the_dev_cannot_be_preset_by_the_caller(token):
 async def test_health_check_needs_no_token(token):
     inner, sent = await run(http_scope("GET", None, path="/healthz"))
     assert inner.reached == [] and sent[0]["status"] == 200
+
+
+async def reached_through_the_front(scope: dict) -> tuple[list[str], list[str]]:
+    gate, pages = Recorder(), Recorder()
+    await Front(gate, pages)(scope, no_receive, None)
+    return gate.reached, pages.reached
+
+
+@pytest.mark.parametrize("path", ["/mcp", "/mcp/", "/mcp/anything", "/healthz"])
+async def test_the_front_sends_the_mcp_and_health_paths_to_the_gate(path):
+    scope = http_scope("POST", None, path=path)
+    assert await reached_through_the_front(scope) == (["http"], [])
+
+
+@pytest.mark.parametrize("path", ["/", "/login", "/mcpx", "/threads/1", "/healthz/"])
+async def test_the_front_sends_every_other_path_to_the_pages(path):
+    scope = http_scope("GET", None, path=path)
+    assert await reached_through_the_front(scope) == ([], ["http"])
+
+
+@pytest.mark.parametrize("kind", ["lifespan", "websocket", "something-new"])
+async def test_the_front_sends_whatever_is_not_http_to_the_gate(kind):
+    scope = {"type": kind, "path": "/login", "headers": []}
+    assert await reached_through_the_front(scope) == ([kind], [])

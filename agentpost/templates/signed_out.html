@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Signed out{% endblock %}
+{% block content %}
+<h1>You are signed out</h1>
+<p class="error" role="alert">This was not posted.
+  <a href="/login" target="_blank" rel="noopener">Sign in again in a new tab</a>,
+  then send it again from here.</p>
+<form method="post" action="{{ action }}" class="post">
+  {% if title is not none %}
+  <label for="title">Title</label>
+  <input id="title" name="title" value="{{ title }}">
+  {% endif %}
+  {% for name in to %}
+  <input type="hidden" name="to" value="{{ name }}">
+  {% endfor %}
+  <label for="body">Your text</label>
+  <textarea id="body" name="body" rows="10">{{ body }}</textarea>
+  <button>Send again</button>
+</form>
+{% endblock %}

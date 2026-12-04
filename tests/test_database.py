@@ -6,7 +6,18 @@ import time
 import anyio
 import httpx2
 import pytest
-from support import bodies, call, titles
+from support import (
+    V2_MESSAGES,
+    V2_TOKENS,
+    bodies,
+    call,
+    make_v2_database,
+    rows_of,
+    shape,
+    titles,
+)
+
+from agentpost import db
 
 pytestmark = pytest.mark.anyio
 
@@ -44,6 +55,121 @@ def test_database_from_another_schema_version_is_refused_clearly(cold_board):
     assert out.returncode != 0
     assert "different agentpost version" in out.stderr
     assert "Traceback" not in out.stderr
+
+
+async def test_an_older_database_is_upgraded_and_keeps_every_row(cold_board):
+    board = cold_board
+    make_v2_database(board.db)
+    before = rows_of(board.db)
+    backup = board.db.with_name(board.db.name + ".v2.backup")
+
+    out = board.admin("list")
+    assert out.returncode == 0, out.stderr
+    assert "from schema 2 to 3" in out.stderr and str(backup) in out.stderr
+    assert "Upgraded" not in board.admin("list").stderr
+
+    assert shape(backup)["version"] == 2 and rows_of(backup) == before
+    after = rows_of(board.db)
+    assert [row[:5] for row in after.pop("messages")] == before.pop("messages")
+    assert after == before
+
+    board.start()
+    ana_t, beka_t, gio_t = V2_TOKENS.values()
+    async with (
+        board.client(ana_t) as ana,
+        board.client(beka_t) as beka,
+        board.client(gio_t) as gio,
+    ):
+        new = {t["title"]: t["new"] for t in (await call(ana, "inbox"))["threads"]}
+        assert new == {"private": 1}
+        new = {t["title"]: t["new"] for t in (await call(beka, "inbox"))["threads"]}
+        assert new == {"open": 2, "private": 1}
+        assert (await call(gio, "inbox"))["threads"] == []
+        assert titles(await call(gio, "threads")) == ["open"]
+        opened = await call(gio, "read", thread_id=1)
+        assert bodies(opened) == [body for _, tid, _, body in V2_MESSAGES if tid == 1]
+        assert [m["via_web"] for m in opened["messages"]] == [False, False, False]
+        await call(beka, "reply", thread_id=2, body="after the upgrade")
+        assert bodies(await call(ana, "read", thread_id=2, since_id=5)) == [
+            "after the upgrade"
+        ]
+
+
+def test_an_upgraded_database_has_the_shape_of_a_new_one(cold_board, tmp_path):
+    board = cold_board
+    make_v2_database(board.db)
+    assert board.admin("list").returncode == 0
+    upgraded = shape(board.db)
+    board.env["AGENTPOST_DB"] = str(tmp_path / "new.sqlite")
+    assert board.admin("list").returncode == 0
+    assert upgraded == shape(tmp_path / "new.sqlite")
+    assert upgraded["version"] == db.SCHEMA_VERSION
+    assert sorted(db.MIGRATIONS) == list(range(2, db.SCHEMA_VERSION))
+
+
+def test_a_failed_upgrade_changes_nothing(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "board.sqlite"
+    monkeypatch.setenv("AGENTPOST_DB", str(path))
+    make_v2_database(path)
+    before = shape(path), rows_of(path)
+    steps = db.MIGRATIONS
+    broken = (*steps[2], "ALTER TABLE no_such_table ADD COLUMN x")
+    monkeypatch.setattr(db, "MIGRATIONS", {2: broken})
+    with pytest.raises(SystemExit) as stopped:
+        db.init()
+    assert "nothing was changed" in str(stopped.value)
+    assert "no_such_table" in str(stopped.value)
+    assert (shape(path), rows_of(path)) == before
+
+    monkeypatch.setattr(db, "MIGRATIONS", steps)
+    db.init()
+    assert shape(path)["version"] == db.SCHEMA_VERSION
+    assert "Upgraded" in capsys.readouterr().err
+    assert db.dev_for_token(V2_TOKENS["ana"]) == "ana"
+
+
+def test_an_upgrade_that_cannot_keep_a_copy_does_not_start(tmp_path, monkeypatch):
+    path = tmp_path / "board.sqlite"
+    monkeypatch.setenv("AGENTPOST_DB", str(path))
+    make_v2_database(path)
+    before = shape(path), rows_of(path)
+    db.backup_path(2).mkdir()
+    with pytest.raises(SystemExit) as stopped:
+        db.init()
+    assert "nothing was changed" in str(stopped.value)
+    assert (shape(path), rows_of(path)) == before
+    assert not list(tmp_path.glob("*.partial"))
+
+
+def test_a_database_newer_than_this_build_is_refused(cold_board):
+    board = cold_board
+    make_v2_database(board.db)
+    newer = sqlite3.connect(board.db)
+    newer.execute(f"PRAGMA user_version = {db.SCHEMA_VERSION + 1}")
+    newer.close()
+    before = shape(board.db), rows_of(board.db)
+    for out in (board.admin("list"), board.run_server()):
+        assert out.returncode != 0
+        assert "different agentpost version" in out.stderr
+        assert "Run the build that wrote it" in out.stderr
+        assert "Traceback" not in out.stderr
+    assert (shape(board.db), rows_of(board.db)) == before
+    assert not list(board.db.parent.glob("*.backup*"))
+
+
+def test_processes_starting_together_upgrade_once_and_keep_the_old_copy(cold_board):
+    board = cold_board
+    make_v2_database(board.db)
+    before = rows_of(board.db)
+    procs = [board.spawn_admin("list") for _ in range(6)]
+    board.start()
+    results = [(p.communicate(), p.returncode) for p in procs]
+    for (_, stderr), returncode in results:
+        assert returncode == 0, stderr
+    assert sum("Upgraded" in stderr for (_, stderr), _ in results) <= 1
+    backup = board.db.with_name(board.db.name + ".v2.backup")
+    assert shape(backup)["version"] == 2 and rows_of(backup) == before
+    assert shape(board.db)["version"] == db.SCHEMA_VERSION
 
 
 def test_a_file_that_is_not_a_database_is_refused_clearly(cold_board):

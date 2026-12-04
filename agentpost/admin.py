@@ -12,16 +12,22 @@ COMMANDS = (
     ("rotate", "replace a dev's token (also re-activates a revoked dev)"),
     ("revoke", "block a dev; their messages stay"),
 )
+PLACEHOLDER_URL = "https://YOUR-HOSTNAME"
 
 
 def _show_token(action: str, name: str, token: str) -> None:
-    base = os.environ.get("AGENTPOST_PUBLIC_URL", "https://YOUR-HOSTNAME")
-    url = base.rstrip("/").removesuffix("/mcp") + "/mcp"
+    base = os.environ.get("AGENTPOST_PUBLIC_URL", "").strip()
+    url = (base or PLACEHOLDER_URL).rstrip("/").removesuffix("/mcp") + "/mcp"
     print(f"{action} dev '{name}'.")
     print("The token is shown once and is not stored, send it privately.\n")
     print(f"  token: {token}\n")
-    print("They join with one of these.\n")
-    print("Claude Code:\n")
+    print("They join with one of these.")
+    if not base:
+        print(
+            "Put your public address in place of YOUR-HOSTNAME, or set "
+            "AGENTPOST_PUBLIC_URL to have it filled in."
+        )
+    print("\nClaude Code:\n")
     print(
         f"  claude mcp add --transport http agentpost {url} "
         f'--header "Authorization: Bearer {token}"\n'

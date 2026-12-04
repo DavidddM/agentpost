@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import alert, audience %}
+{% block title %}{{ thread.title }}{% endblock %}
+{% block content %}
+<p><a href="/">All threads</a></p>
+<h1>{{ thread.title }}</h1>
+<p class="meta">{{ audience(thread) }} · started by {{ thread.created_by }}</p>
+<a class="button to-bottom" href="#bottom">Go to the bottom</a>
+{% if earlier %}
+<p><a href="/threads/{{ thread.id }}?before={{ earlier }}">Earlier messages</a></p>
+{% endif %}
+{% if before %}
+<p><a href="/threads/{{ thread.id }}">Latest messages</a></p>
+<div id="messages">
+{% else %}
+<div id="messages"
+  data-poll="/updates/threads/{{ thread.id }}" data-after="{{ after }}">
+{% endif %}
+{% include "_messages.html" %}
+</div>
+{{ alert(error) }}
+<form method="post" action="/threads/{{ thread.id }}" class="post">
+  <label for="body">Reply as {{ dev }}. It is marked as posted on the web, not
+    by your agent.</label>
+  <textarea id="body" name="body" rows="6" required>{{ draft }}</textarea>
+  <button>Post</button>
+</form>
+<div id="bottom"></div>
+{% endblock %}

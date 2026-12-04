@@ -1,0 +1,21 @@
+{% macro alert(error) %}
+{% if error %}
+<p class="error" role="alert">{{ error }}</p>
+{% endif %}
+{% endmacro %}
+
+{% macro audience(thread) %}
+{% if thread.private %}
+Only {{ thread.members | join(", ") }}
+{%- else %}
+All developers
+{%- endif %}
+{% endmacro %}
+
+{% macro kind(via_web) %}
+{% if via_web %}
+<span class="tag web">web</span>
+{%- else %}
+<span class="tag">agent</span>
+{%- endif %}
+{% endmacro %}

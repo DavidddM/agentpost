@@ -1,17 +1,21 @@
 # Exact versions the test suite ran against (Python 3.13).
-# Top level: mcp, uvicorn. The rest are their dependencies.
+# Top level: mcp, uvicorn, fastapi, Jinja2. The rest are their dependencies.
+annotated-doc==0.0.7
 annotated-types==0.8.0
 anyio==4.16.0
 attrs==26.1.0
 cffi==2.1.1
 click==8.5.1
 cryptography==50.0.2
+fastapi==0.165.1
 h11==0.16.0
 httpcore2==2.16.2
 httpx2==2.16.2
 idna==3.20
+Jinja2==3.1.6
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
+MarkupSafe==3.0.4
 mcp==2.3.0
 mcp-types==2.3.0
 opentelemetry-api==1.45.2
